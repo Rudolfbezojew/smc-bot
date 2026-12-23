@@ -12,16 +12,19 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    env:
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+      DISCORD_WEBHOOK_NEU: ${{ secrets.DISCORD_WEBHOOK_NEU }}
     steps:
       - uses: actions/checkout@v4
-      - name: Bot laufen lassen
-        run: python3 smc_bot.py
-        env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+      - name: Alter Bot
+        run: python3 smc_bot.py || { git checkout -- state.json journal.csv; echo "::warning::Alter Bot hat einen Fehler gemeldet"; }
+      - name: Neuer Bot
+        run: python3 neu_bot.py || echo "::warning::Neuer Bot hat einen Fehler gemeldet"
       - name: Zustand speichern
         run: |
           git config user.name "smc-bot"
           git config user.email "smc-bot@users.noreply.github.com"
-          git add -A state.json journal.csv 2>/dev/null || git add state.json
+          for f in state.json journal.csv state_neu.json journal_neu.csv; do [ -f "$f" ] && git add "$f"; done
           git diff --cached --quiet || git commit -m "Bot-Lauf"
-          git push
+          git push || { git pull --rebase && git push; }
